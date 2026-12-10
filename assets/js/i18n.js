@@ -1,0 +1,187 @@
+const TRANSLATIONS = {
+  en: {
+    switchLangBtn: "Tiếng Việt (VI)",
+    toReaderView: "Switch to Reader View",
+    toLibrarianView: "Switch to Librarian View",
+
+    // Librarian page
+    librarianTitle: "Librarian Dashboard (Admin)",
+    cardsSection: "1. Library Cards & Readers (CRUD)",
+    cardCodePlaceholder: "Physical Card ID (e.g. CARD003)",
+    holderCodePlaceholder: "Student/Staff ID",
+    fullNamePlaceholder: "Full Name",
+    readerStudent: "Student",
+    readerTeacher: "Teacher",
+    readerOther: "Other",
+    emailPlaceholder: "Email",
+    phonePlaceholder: "Phone",
+    saveCardBtn: "Save Card",
+    clearBtn: "Clear",
+    thId: "ID",
+    thCardCode: "Card Code",
+    thHolderCode: "Holder ID",
+    thName: "Name",
+    thType: "Type",
+    thStatus: "Status",
+    thActions: "Actions",
+    editBtn: "Edit",
+    deleteBtn: "Delete",
+
+    booksSection: "2. Books Inventory (CRUD)",
+    bookCodePlaceholder: "Book Code",
+    titlePlaceholder: "Title",
+    authorPlaceholder: "Author",
+    publisherPlaceholder: "Publisher",
+    yearPlaceholder: "Year",
+    categoryPlaceholder: "Category",
+    isbnPlaceholder: "ISBN",
+    stockPlaceholder: "Stock Qty",
+    descPlaceholder: "Book details / description",
+    saveBookBtn: "Save Book",
+    thBookCode: "Code",
+    thTitle: "Title",
+    thAuthor: "Author",
+    thCategory: "Category",
+    thStock: "Stock",
+
+    loansSection: "3. Loans & Due Dates Management",
+    thLoanId: "Loan ID",
+    thReader: "Reader",
+    thBook: "Book",
+    thQty: "Qty",
+    thDueDate: "Due Date",
+    markReturnedBtn: "Mark Returned",
+    markOverdueBtn: "Mark Overdue",
+    deleteOverdueCardBtn: "Delete Overdue Card",
+    cardDeletedText: "Card Deleted",
+
+    // Reader page
+    readerTitle: "Reader Portal",
+    verifyCardSection: "1. Verify Physical Library Card",
+    readerCardPlaceholder: "Enter Physical Card ID (e.g. CARD001)",
+    checkCardBtn: "Check Card & Loans",
+    availableBooksSection: "2. Available Books",
+    thBorrowQty: "Borrow Qty",
+    addBorrowBtn: "Add to Borrow List",
+    borrowListSection: "3. Borrow List & Due Dates",
+    checkoutBtn: "Confirm Borrow (Max 14 Days)",
+    updateQtyBtn: "Update Qty",
+    removeBtn: "Remove",
+
+    // Messages
+    cardNotFound: "Physical card ID does not match any registered reader.",
+    cardMatched: "Matched Card: {card} | Reader: {name} ({type}) | ID: {holder} | Status: {status}",
+    confirmDeleteCard: "Delete this card record?",
+    confirmRevokeCard: "Overdue! Delete card record matching physical card ID \"{card}\"?",
+    confirmDeleteBook: "Delete this book?"
+  },
+
+  vi: {
+    switchLangBtn: "English (EN)",
+    toReaderView: "Chuyển sang giao diện Độc giả",
+    toLibrarianView: "Chuyển sang giao diện Thủ thư",
+
+    // Librarian page
+    librarianTitle: "Trang quản lý Thủ thư (Admin)",
+    cardsSection: "1. Quản lý Thẻ thư viện & Độc giả (CRUD)",
+    cardCodePlaceholder: "Mã thẻ vật lý (VD: CARD003)",
+    holderCodePlaceholder: "Mã SV / Mã GV",
+    fullNamePlaceholder: "Họ và tên",
+    readerStudent: "Sinh viên",
+    readerTeacher: "Giảng viên",
+    readerOther: "Khác",
+    emailPlaceholder: "Email",
+    phonePlaceholder: "Số điện thoại",
+    saveCardBtn: "Lưu thẻ",
+    clearBtn: "Làm mới",
+    thId: "ID",
+    thCardCode: "Mã thẻ",
+    thHolderCode: "Mã định danh",
+    thName: "Họ tên",
+    thType: "Loại độc giả",
+    thStatus: "Trạng thái",
+    thActions: "Thao tác",
+    editBtn: "Sửa",
+    deleteBtn: "Xóa",
+
+    booksSection: "2. Quản lý Kho sách (CRUD)",
+    bookCodePlaceholder: "Mã sách",
+    titlePlaceholder: "Tên sách",
+    authorPlaceholder: "Tác giả",
+    publisherPlaceholder: "Nhà xuất bản",
+    yearPlaceholder: "Năm XB",
+    categoryPlaceholder: "Thể loại",
+    isbnPlaceholder: "ISBN",
+    stockPlaceholder: "Số lượng",
+    descPlaceholder: "Mô tả / thông tin chi tiết sách",
+    saveBookBtn: "Lưu sách",
+    thBookCode: "Mã sách",
+    thTitle: "Tên sách",
+    thAuthor: "Tác giả",
+    thCategory: "Thể loại",
+    thStock: "Tồn kho",
+
+    loansSection: "3. Quản lý Mượn trả & Hạn trả sách",
+    thLoanId: "Mã mượn",
+    thReader: "Độc giả",
+    thBook: "Sách",
+    thQty: "Số lượng",
+    thDueDate: "Hạn trả",
+    markReturnedBtn: "Đánh dấu đã trả",
+    markOverdueBtn: "Đánh dấu quá hạn",
+    deleteOverdueCardBtn: "Xóa thẻ quá hạn",
+    cardDeletedText: "Đã xóa thông tin thẻ",
+
+    // Reader page
+    readerTitle: "Cổng thông tin Độc giả",
+    verifyCardSection: "1. Kiểm tra & đối chiếu Mã thẻ vật lý",
+    readerCardPlaceholder: "Nhập mã thẻ vật lý (VD: CARD001)",
+    checkCardBtn: "Kiểm tra thẻ & phiếu mượn",
+    availableBooksSection: "2. Danh sách sách hiện có",
+    thBorrowQty: "SL mượn",
+    addBorrowBtn: "Thêm vào danh sách mượn",
+    borrowListSection: "3. Danh sách mượn & Hạn trả sách",
+    checkoutBtn: "Xác nhận mượn (Tối đa 14 ngày)",
+    updateQtyBtn: "Cập nhật SL",
+    removeBtn: "Xóa",
+
+    // Messages
+    cardNotFound: "Mã thẻ vật lý không khớp với bất kỳ độc giả nào đã đăng ký.",
+    cardMatched: "Khớp thẻ: {card} | Độc giả: {name} ({type}) | Mã: {holder} | Trạng thái: {status}",
+    confirmDeleteCard: "Bạn có chắc muốn xóa thông tin thẻ này?",
+    confirmRevokeCard: "Quá hạn trả sách! Xóa thông tin thẻ trùng mã thẻ vật lý \"{card}\"?",
+    confirmDeleteBook: "Bạn có chắc muốn xóa sách này?"
+  }
+};
+
+function getLang() {
+  return localStorage.getItem("lib_lang") || "en";
+}
+
+function t(key, vars = {}) {
+  const lang = getLang();
+  let text = (TRANSLATIONS[lang] && TRANSLATIONS[lang][key]) || TRANSLATIONS.en[key] || key;
+  Object.keys(vars).forEach(k => {
+    text = text.replace(`{${k}}`, vars[k]);
+  });
+  return text;
+}
+
+function applyTranslations() {
+  document.querySelectorAll("[data-i18n]").forEach(el => {
+    el.textContent = t(el.getAttribute("data-i18n"));
+  });
+  document.querySelectorAll("[data-i18n-placeholder]").forEach(el => {
+    el.placeholder = t(el.getAttribute("data-i18n-placeholder"));
+  });
+}
+
+function toggleLanguage() {
+  const nextLang = getLang() === "en" ? "vi" : "en";
+  localStorage.setItem("lib_lang", nextLang);
+  applyTranslations();
+  // Render lại bảng nếu đang ở trang Librarian hoặc Reader để cập nhật chữ trong bảng
+  if (typeof refreshCurrentView === "function") {
+    refreshCurrentView();
+  }
+}
