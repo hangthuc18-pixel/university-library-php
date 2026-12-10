@@ -1,4 +1,4 @@
-const API_BASE = "/university_library/api";
+const API_BASE = "../api";
 let currentRoleView = null;
 let cardsCache = [];
 let booksCache = [];
