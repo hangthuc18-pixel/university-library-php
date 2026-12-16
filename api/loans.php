@@ -2,6 +2,21 @@
 header('Content-Type: application/json; charset=utf-8');
 require_once __DIR__ . '/../config/db.php';
 
+function normalizeDueDate(?string $rawDate, int $fallbackDays = 7): ?string {
+    if ($rawDate === null || trim($rawDate) === '') {
+        return date('Y-m-d 23:59:59', strtotime("+$fallbackDays days"));
+    }
+    $clean = trim($rawDate);
+    if (preg_match('/^\d{4}-\d{2}-\d{2}$/', $clean)) {
+        return $clean . ' 23:59:59';
+    }
+    $ts = strtotime($clean);
+    if ($ts === false) {
+        return null;
+    }
+    return date('Y-m-d H:i:s', $ts);
+}
+
 $method = $_SERVER['REQUEST_METHOD'];
 $input = json_decode(file_get_contents("php://input"), true) ?? [];
 
@@ -40,7 +55,13 @@ switch ($method) {
 
             $cardCode = trim($input['card_code']);
             $bookId = (int)$input['book_id'];
-            $days = isset($input['loan_days']) ? max(1, min(365, (int)$input['loan_days'])) : 7;
+            $dueDate = normalizeDueDate($input['due_date'] ?? null, 7);
+
+            if ($dueDate === null || strtotime(substr($dueDate, 0, 10)) < strtotime(date('Y-m-d'))) {
+                http_response_code(400);
+                echo json_encode(["success" => false, "message" => "Ngày trả sách không hợp lệ (phải từ hôm nay trở đi)."]);
+                exit;
+            }
 
             // 1. Kiểm tra thẻ hợp lệ và đang hoạt động
             $cardStmt = $pdo->prepare("SELECT * FROM library_cards WHERE card_code = :card_code AND status = 'active'");
@@ -82,7 +103,6 @@ switch ($method) {
             }
 
             // 4. Thêm vào danh sách chờ mượn với số lượng cố định = 1
-            $dueDate = date('Y-m-d H:i:s', strtotime("+$days days"));
             $ins = $pdo->prepare("
                 INSERT INTO loan_records (card_code, book_id, quantity, due_date, status)
                 VALUES (:card_code, :book_id, 1, :due_date, 'cart')
@@ -106,10 +126,20 @@ switch ($method) {
                 echo json_encode(["success" => false, "message" => "Vui lòng nhập mã thẻ vật lý."]);
                 exit;
             }
+            if (empty($input['due_date'])) {
+                http_response_code(400);
+                echo json_encode(["success" => false, "message" => "Vui lòng chọn ngày trả sách trên lịch."]);
+                exit;
+            }
 
             $cardCode = trim($input['card_code']);
-            $days = isset($input['loan_days']) ? max(1, min(365, (int)$input['loan_days'])) : 7;
-            $dueDate = date('Y-m-d H:i:s', strtotime("+$days days"));
+            $dueDate = normalizeDueDate($input['due_date'], 7);
+
+            if ($dueDate === null || strtotime(substr($dueDate, 0, 10)) < strtotime(date('Y-m-d'))) {
+                http_response_code(400);
+                echo json_encode(["success" => false, "message" => "Ngày trả sách phải từ hôm nay trở đi."]);
+                exit;
+            }
 
             try {
                 $pdo->beginTransaction();
@@ -149,9 +179,10 @@ switch ($method) {
                 $upd->execute([':due_date' => $dueDate, ':card_code' => $cardCode]);
 
                 $pdo->commit();
+                $displayDate = substr($dueDate, 0, 10);
                 echo json_encode([
                     "success" => true,
-                    "message" => "Xác nhận mượn thành công ($days ngày)! Hạn trả: $dueDate",
+                    "message" => "Xác nhận mượn thành công! Hạn trả: $displayDate",
                     "due_date" => $dueDate,
                     "affected_rows" => $upd->rowCount()
                 ]);

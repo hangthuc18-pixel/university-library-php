@@ -66,13 +66,14 @@ const TRANSLATIONS = {
     alreadyBorrowedBtn: "Currently Borrowed",
     outOfStockBtn: "Out of Stock",
     borrowListSection: "3. Borrow List & Due Dates",
-    loanDurationLabel: "Borrow Duration (days):",
+    returnDateLabel: "Select Return Date:",
     checkoutBtn: "Confirm Borrow",
     removeBtn: "Remove",
 
     // Messages
     cardNotFound: "Physical card ID does not match any registered reader.",
     cardMatched: "Matched Card: {card} | Reader: {name} ({type}) | ID: {holder} | Status: {status}",
+    selectReturnDateAlert: "Please select a valid return date (from today onwards).",
     confirmDeleteCard: "Delete this card record?",
     confirmRevokeCard: "Overdue! Delete card record matching physical card ID \"{card}\"?",
     confirmDeleteBook: "Delete this book?"
@@ -145,13 +146,14 @@ const TRANSLATIONS = {
     alreadyBorrowedBtn: "Đang mượn",
     outOfStockBtn: "Hết sách",
     borrowListSection: "3. Danh sách mượn & Hạn trả sách",
-    loanDurationLabel: "Thời hạn mượn (ngày):",
+    returnDateLabel: "Chọn ngày trả sách:",
     checkoutBtn: "Xác nhận mượn",
     removeBtn: "Xóa",
 
     // Messages
     cardNotFound: "Mã thẻ vật lý không khớp với bất kỳ độc giả nào đã đăng ký.",
     cardMatched: "Khớp thẻ: {card} | Độc giả: {name} ({type}) | Mã: {holder} | Trạng thái: {status}",
+    selectReturnDateAlert: "Vui lòng chọn ngày trả hợp lệ (từ hôm nay trở đi).",
     confirmDeleteCard: "Bạn có chắc muốn xóa thông tin thẻ này?",
     confirmRevokeCard: "Quá hạn trả sách! Xóa thông tin thẻ trùng mã thẻ vật lý \"{card}\"?",
     confirmDeleteBook: "Bạn có chắc muốn xóa sách này?"

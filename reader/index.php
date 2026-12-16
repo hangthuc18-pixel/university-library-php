@@ -53,8 +53,8 @@
   <div class="card-box">
     <h2 data-i18n="borrowListSection">3. Borrow List & Due Dates</h2>
     <div class="checkout-bar">
-      <label for="loan_days" data-i18n="loanDurationLabel"><strong>Borrow Duration (days):</strong></label>
-      <input type="number" id="loan_days" value="7" min="1" max="90" style="width: 75px;" />
+      <label for="due_date" data-i18n="returnDateLabel"><strong>Select Return Date:</strong></label>
+      <input type="date" id="due_date" required />
       <button type="button" class="btn" onclick="checkoutBorrowList()" data-i18n="checkoutBtn">Confirm Borrow</button>
     </div>
     <table>

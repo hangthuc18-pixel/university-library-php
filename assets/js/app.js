@@ -13,6 +13,28 @@ function escapeHtml(value) {
     .replace(/'/g, "&#39;");
 }
 
+function formatLocalYMD(dateObj) {
+  const y = dateObj.getFullYear();
+  const m = String(dateObj.getMonth() + 1).padStart(2, "0");
+  const d = String(dateObj.getDate()).padStart(2, "0");
+  return `${y}-${m}-${d}`;
+}
+
+function initDefaultDueDate() {
+  const dueInput = document.getElementById("due_date");
+  if (!dueInput) return;
+
+  const today = new Date();
+  const todayStr = formatLocalYMD(today);
+  dueInput.min = todayStr;
+
+  if (!dueInput.value) {
+    const defaultReturn = new Date();
+    defaultReturn.setDate(today.getDate() + 7);
+    dueInput.value = formatLocalYMD(defaultReturn);
+  }
+}
+
 async function apiRequest(endpoint, method = "GET", data = null) {
   try {
     const options = {
@@ -291,6 +313,7 @@ async function updateLoanAction(id, action) {
 /* ================= READER ================= */
 async function initReaderPage() {
   currentRoleView = "reader";
+  initDefaultDueDate();
   applyTranslations();
   await verifyReaderCard();
 }
@@ -374,14 +397,14 @@ async function addToBorrowList(bookId) {
     return;
   }
 
-  const loanDays = Math.max(1, parseInt(document.getElementById("loan_days")?.value || "7", 10) || 7);
+  const dueDateVal = (document.getElementById("due_date")?.value || "").trim();
 
   const res = await apiRequest("loans.php", "POST", {
     action: "add_to_cart",
     card_code: cardCode,
     book_id: Number(bookId),
     quantity: 1,
-    loan_days: loanDays
+    ...(dueDateVal ? { due_date: dueDateVal } : {})
   });
 
   if (res.message) alert(res.message);
@@ -442,12 +465,17 @@ async function checkoutBorrowList() {
     return;
   }
 
-  const loanDays = Math.max(1, parseInt(document.getElementById("loan_days")?.value || "7", 10) || 7);
+  const dueDateVal = (document.getElementById("due_date")?.value || "").trim();
+  const todayStr = formatLocalYMD(new Date());
+  if (!dueDateVal || dueDateVal < todayStr) {
+    alert(t("selectReturnDateAlert"));
+    return;
+  }
 
   const res = await apiRequest("loans.php", "POST", {
     action: "checkout",
     card_code: cardCode,
-    loan_days: loanDays
+    due_date: dueDateVal
   });
 
   if (res.message) alert(res.message);
