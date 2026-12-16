@@ -61,11 +61,13 @@ const TRANSLATIONS = {
     readerCardPlaceholder: "Enter Physical Card ID (e.g. CARD001)",
     checkCardBtn: "Check Card & Loans",
     availableBooksSection: "2. Available Books",
-    thBorrowQty: "Borrow Qty",
     addBorrowBtn: "Add to Borrow List",
+    alreadyInCartBtn: "In Borrow List",
+    alreadyBorrowedBtn: "Currently Borrowed",
+    outOfStockBtn: "Out of Stock",
     borrowListSection: "3. Borrow List & Due Dates",
-    checkoutBtn: "Confirm Borrow (Max 14 Days)",
-    updateQtyBtn: "Update Qty",
+    loanDurationLabel: "Borrow Duration (days):",
+    checkoutBtn: "Confirm Borrow",
     removeBtn: "Remove",
 
     // Messages
@@ -138,11 +140,13 @@ const TRANSLATIONS = {
     readerCardPlaceholder: "Nhập mã thẻ vật lý (VD: CARD001)",
     checkCardBtn: "Kiểm tra thẻ & phiếu mượn",
     availableBooksSection: "2. Danh sách sách hiện có",
-    thBorrowQty: "SL mượn",
     addBorrowBtn: "Thêm vào danh sách mượn",
+    alreadyInCartBtn: "Đã thêm vào danh sách",
+    alreadyBorrowedBtn: "Đang mượn",
+    outOfStockBtn: "Hết sách",
     borrowListSection: "3. Danh sách mượn & Hạn trả sách",
-    checkoutBtn: "Xác nhận mượn (Tối đa 14 ngày)",
-    updateQtyBtn: "Cập nhật SL",
+    loanDurationLabel: "Thời hạn mượn (ngày):",
+    checkoutBtn: "Xác nhận mượn",
     removeBtn: "Xóa",
 
     // Messages
@@ -180,7 +184,6 @@ function toggleLanguage() {
   const nextLang = getLang() === "en" ? "vi" : "en";
   localStorage.setItem("lib_lang", nextLang);
   applyTranslations();
-  // Render lại bảng nếu đang ở trang Librarian hoặc Reader để cập nhật chữ trong bảng
   if (typeof refreshCurrentView === "function") {
     refreshCurrentView();
   }

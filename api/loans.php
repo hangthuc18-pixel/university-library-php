@@ -4,7 +4,6 @@ require_once __DIR__ . '/../config/db.php';
 
 $method = $_SERVER['REQUEST_METHOD'];
 $input = json_decode(file_get_contents("php://input"), true) ?? [];
-$MAX_LOAN_DAYS = 14;
 
 switch ($method) {
     case 'GET':
@@ -35,107 +34,192 @@ switch ($method) {
         if ($action === 'add_to_cart') {
             if (empty($input['card_code']) || empty($input['book_id'])) {
                 http_response_code(400);
-                echo json_encode(["success" => false, "message" => "card_code and book_id are required"]);
+                echo json_encode(["success" => false, "message" => "Vui lòng nhập mã thẻ và chọn sách."]);
                 exit;
             }
+
             $cardCode = trim($input['card_code']);
             $bookId = (int)$input['book_id'];
-            $qty = max(1, (int)($input['quantity'] ?? 1));
+            $days = isset($input['loan_days']) ? max(1, min(365, (int)$input['loan_days'])) : 7;
 
+            // 1. Kiểm tra thẻ hợp lệ và đang hoạt động
             $cardStmt = $pdo->prepare("SELECT * FROM library_cards WHERE card_code = :card_code AND status = 'active'");
             $cardStmt->execute([':card_code' => $cardCode]);
             if (!$cardStmt->fetch()) {
                 http_response_code(400);
-                echo json_encode(["success" => false, "message" => "Invalid or inactive physical card ID"]);
+                echo json_encode(["success" => false, "message" => "Mã thẻ vật lý không hợp lệ hoặc đã bị khóa."]);
                 exit;
             }
 
-            $checkStmt = $pdo->prepare("SELECT id, quantity FROM loan_records WHERE card_code = :card_code AND book_id = :book_id AND status = 'cart'");
+            // 2. Kiểm tra tồn kho sách
+            $bookStmt = $pdo->prepare("SELECT id, title, stock_quantity FROM books WHERE id = :book_id");
+            $bookStmt->execute([':book_id' => $bookId]);
+            $book = $bookStmt->fetch();
+            if (!$book || (int)$book['stock_quantity'] < 1) {
+                http_response_code(400);
+                echo json_encode(["success" => false, "message" => "Sách này hiện đã hết trong kho."]);
+                exit;
+            }
+
+            // 3. Chặn mượn trùng cuốn đang chờ mượn hoặc đang mượn chưa trả
+            $checkStmt = $pdo->prepare("
+                SELECT id, status FROM loan_records
+                WHERE card_code = :card_code
+                  AND book_id = :book_id
+                  AND status IN ('cart', 'borrowed', 'overdue')
+                LIMIT 1
+            ");
             $checkStmt->execute([':card_code' => $cardCode, ':book_id' => $bookId]);
             $existing = $checkStmt->fetch();
 
-            $dueDate = date('Y-m-d H:i:s', strtotime("+$MAX_LOAN_DAYS days"));
-
             if ($existing) {
-                $newQty = $existing['quantity'] + $qty;
-                $upd = $pdo->prepare("UPDATE loan_records SET quantity = :qty WHERE id = :id");
-                $upd->execute([':qty' => $newQty, ':id' => $existing['id']]);
-                echo json_encode(["success" => true, "message" => "Updated quantity in borrow list", "id" => $existing['id']]);
-            } else {
-                $ins = $pdo->prepare("
-                    INSERT INTO loan_records (card_code, book_id, quantity, due_date, status)
-                    VALUES (:card_code, :book_id, :quantity, :due_date, 'cart')
-                ");
-                $ins->execute([
-                    ':card_code' => $cardCode,
-                    ':book_id'   => $bookId,
-                    ':quantity'  => $qty,
-                    ':due_date'  => $dueDate,
-                ]);
-                http_response_code(201);
-                echo json_encode(["success" => true, "message" => "Added to borrow list", "id" => $pdo->lastInsertId()]);
+                http_response_code(400);
+                $msg = ($existing['status'] === 'cart')
+                    ? "Cuốn sách này đã có trong danh sách chờ mượn (mỗi sách chỉ được mượn 1 cuốn)."
+                    : "Bạn đang mượn cuốn sách này và chưa trả, không thể mượn trùng!";
+                echo json_encode(["success" => false, "message" => $msg]);
+                exit;
             }
+
+            // 4. Thêm vào danh sách chờ mượn với số lượng cố định = 1
+            $dueDate = date('Y-m-d H:i:s', strtotime("+$days days"));
+            $ins = $pdo->prepare("
+                INSERT INTO loan_records (card_code, book_id, quantity, due_date, status)
+                VALUES (:card_code, :book_id, 1, :due_date, 'cart')
+            ");
+            $ins->execute([
+                ':card_code' => $cardCode,
+                ':book_id'   => $bookId,
+                ':due_date'  => $dueDate,
+            ]);
+
+            http_response_code(201);
+            echo json_encode([
+                "success" => true,
+                "message" => "Đã thêm sách vào danh sách mượn (Số lượng: 1).",
+                "id" => $pdo->lastInsertId()
+            ]);
+
         } elseif ($action === 'checkout') {
             if (empty($input['card_code'])) {
                 http_response_code(400);
-                echo json_encode(["success" => false, "message" => "card_code is required"]);
+                echo json_encode(["success" => false, "message" => "Vui lòng nhập mã thẻ vật lý."]);
                 exit;
             }
+
             $cardCode = trim($input['card_code']);
-            $days = isset($input['loan_days']) ? min($MAX_LOAN_DAYS, max(1, (int)$input['loan_days'])) : $MAX_LOAN_DAYS;
+            $days = isset($input['loan_days']) ? max(1, min(365, (int)$input['loan_days'])) : 7;
             $dueDate = date('Y-m-d H:i:s', strtotime("+$days days"));
 
-            $stmt = $pdo->prepare("
-                UPDATE loan_records
-                SET status = 'borrowed', borrowed_at = NOW(), due_date = :due_date
-                WHERE card_code = :card_code AND status = 'cart'
-            ");
-            $stmt->execute([':due_date' => $dueDate, ':card_code' => $cardCode]);
-            echo json_encode([
-                "success" => true,
-                "message" => "Borrowed successfully (max $MAX_LOAN_DAYS days)",
-                "due_date" => $dueDate,
-                "affected_rows" => $stmt->rowCount()
-            ]);
+            try {
+                $pdo->beginTransaction();
+
+                $cartStmt = $pdo->prepare("
+                    SELECT lr.id, lr.book_id, b.title, b.stock_quantity
+                    FROM loan_records lr
+                    JOIN books b ON lr.book_id = b.id
+                    WHERE lr.card_code = :card_code AND lr.status = 'cart'
+                ");
+                $cartStmt->execute([':card_code' => $cardCode]);
+                $cartItems = $cartStmt->fetchAll();
+
+                if (empty($cartItems)) {
+                    $pdo->rollBack();
+                    http_response_code(400);
+                    echo json_encode(["success" => false, "message" => "Danh sách chờ mượn đang trống."]);
+                    exit;
+                }
+
+                $decStock = $pdo->prepare("UPDATE books SET stock_quantity = stock_quantity - 1 WHERE id = :book_id AND stock_quantity > 0");
+                foreach ($cartItems as $item) {
+                    $decStock->execute([':book_id' => (int)$item['book_id']]);
+                    if ($decStock->rowCount() === 0) {
+                        $pdo->rollBack();
+                        http_response_code(400);
+                        echo json_encode(["success" => false, "message" => "Sách '{$item['title']}' vừa hết tồn kho."]);
+                        exit;
+                    }
+                }
+
+                $upd = $pdo->prepare("
+                    UPDATE loan_records
+                    SET status = 'borrowed', quantity = 1, borrowed_at = NOW(), due_date = :due_date
+                    WHERE card_code = :card_code AND status = 'cart'
+                ");
+                $upd->execute([':due_date' => $dueDate, ':card_code' => $cardCode]);
+
+                $pdo->commit();
+                echo json_encode([
+                    "success" => true,
+                    "message" => "Xác nhận mượn thành công ($days ngày)! Hạn trả: $dueDate",
+                    "due_date" => $dueDate,
+                    "affected_rows" => $upd->rowCount()
+                ]);
+            } catch (PDOException $e) {
+                if ($pdo->inTransaction()) $pdo->rollBack();
+                http_response_code(500);
+                echo json_encode(["success" => false, "message" => "Lỗi xử lý mượn sách: " . $e->getMessage()]);
+            }
+
         } elseif ($action === 'return' || $action === 'mark_overdue') {
             if (empty($input['id'])) {
                 http_response_code(400);
-                echo json_encode(["success" => false, "message" => "Loan record id is required"]);
+                echo json_encode(["success" => false, "message" => "Thiếu ID phiếu mượn."]);
                 exit;
             }
+
+            $loanId = (int)$input['id'];
             if ($action === 'return') {
-                $stmt = $pdo->prepare("UPDATE loan_records SET status = 'returned', returned_at = NOW() WHERE id = :id");
-                $stmt->execute([':id' => (int)$input['id']]);
+                try {
+                    $pdo->beginTransaction();
+                    $loanStmt = $pdo->prepare("SELECT book_id, quantity, status FROM loan_records WHERE id = :id");
+                    $loanStmt->execute([':id' => $loanId]);
+                    $loan = $loanStmt->fetch();
+
+                    if ($loan && $loan['status'] !== 'returned') {
+                        $upd = $pdo->prepare("UPDATE loan_records SET status = 'returned', returned_at = NOW() WHERE id = :id");
+                        $upd->execute([':id' => $loanId]);
+
+                        if ($loan['status'] === 'borrowed' || $loan['status'] === 'overdue') {
+                            $incStock = $pdo->prepare("UPDATE books SET stock_quantity = stock_quantity + :qty WHERE id = :book_id");
+                            $incStock->execute([':qty' => (int)$loan['quantity'], ':book_id' => (int)$loan['book_id']]);
+                        }
+                    }
+                    $pdo->commit();
+                    echo json_encode(["success" => true, "message" => "Đã đánh dấu trả sách và hoàn tồn kho."]);
+                } catch (PDOException $e) {
+                    if ($pdo->inTransaction()) $pdo->rollBack();
+                    http_response_code(500);
+                    echo json_encode(["success" => false, "message" => "Lỗi trả sách: " . $e->getMessage()]);
+                }
             } else {
                 $stmt = $pdo->prepare("UPDATE loan_records SET status = 'overdue' WHERE id = :id");
-                $stmt->execute([':id' => (int)$input['id']]);
+                $stmt->execute([':id' => $loanId]);
+                echo json_encode(["success" => true, "message" => "Đã đánh dấu quá hạn."]);
             }
-            echo json_encode(["success" => true, "message" => "Loan status updated"]);
         }
         break;
 
     case 'PUT':
-        if (empty($input['id']) || !isset($input['quantity'])) {
-            http_response_code(400);
-            echo json_encode(["success" => false, "message" => "id and quantity are required"]);
-            exit;
-        }
-        $qty = max(1, (int)$input['quantity']);
-        $stmt = $pdo->prepare("UPDATE loan_records SET quantity = :qty WHERE id = :id");
-        $stmt->execute([':qty' => $qty, ':id' => (int)$input['id']]);
-        echo json_encode(["success" => true, "message" => "Borrow quantity updated"]);
+        http_response_code(400);
+        echo json_encode(["success" => false, "message" => "Số lượng mượn mỗi cuốn cố định bằng 1, không thể thay đổi."]);
         break;
 
     case 'DELETE':
         $id = $_GET['id'] ?? ($input['id'] ?? null);
         if (!$id) {
             http_response_code(400);
-            echo json_encode(["success" => false, "message" => "id is required"]);
+            echo json_encode(["success" => false, "message" => "Thiếu ID cần xóa."]);
             exit;
         }
-        $stmt = $pdo->prepare("DELETE FROM loan_records WHERE id = :id");
+        $stmt = $pdo->prepare("DELETE FROM loan_records WHERE id = :id AND status = 'cart'");
         $stmt->execute([':id' => (int)$id]);
-        echo json_encode(["success" => true, "message" => "Removed item"]);
+        if ($stmt->rowCount() === 0) {
+            http_response_code(400);
+            echo json_encode(["success" => false, "message" => "Chỉ có thể xóa sách đang nằm trong danh sách chờ mượn."]);
+            exit;
+        }
+        echo json_encode(["success" => true, "message" => "Đã xóa sách khỏi danh sách chờ mượn."]);
         break;
 
     default:

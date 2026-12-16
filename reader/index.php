@@ -12,7 +12,9 @@
     .topbar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
     .card-box { background: #fff; padding: 16px; border: 1px solid #ddd; border-radius: 6px; margin-bottom: 16px; }
     .btn { background: #0f766e; color: #fff; border: none; cursor: pointer; }
+    .btn:disabled { background: #94a3b8; cursor: not-allowed; }
     .danger { background: #dc2626; color: #fff; border: none; cursor: pointer; }
+    .checkout-bar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
   </style>
 </head>
 <body>
@@ -41,7 +43,6 @@
           <th data-i18n="thAuthor">Author</th>
           <th data-i18n="thCategory">Category</th>
           <th data-i18n="thStock">Stock</th>
-          <th data-i18n="thBorrowQty">Borrow Qty</th>
           <th data-i18n="thActions">Action</th>
         </tr>
       </thead>
@@ -51,7 +52,11 @@
 
   <div class="card-box">
     <h2 data-i18n="borrowListSection">3. Borrow List & Due Dates</h2>
-    <button type="button" class="btn" onclick="checkoutBorrowList()" data-i18n="checkoutBtn">Confirm Borrow (Max 14 Days)</button>
+    <div class="checkout-bar">
+      <label for="loan_days" data-i18n="loanDurationLabel"><strong>Borrow Duration (days):</strong></label>
+      <input type="number" id="loan_days" value="7" min="1" max="90" style="width: 75px;" />
+      <button type="button" class="btn" onclick="checkoutBorrowList()" data-i18n="checkoutBtn">Confirm Borrow</button>
+    </div>
     <table>
       <thead>
         <tr>

@@ -2,6 +2,7 @@ const API_BASE = "../api";
 let currentRoleView = null;
 let cardsCache = [];
 let booksCache = [];
+let readerLoansCache = [];
 
 function escapeHtml(value) {
   return String(value ?? "")
@@ -60,7 +61,6 @@ function refreshCurrentView() {
     loadBooks();
     loadAllLoans();
   } else if (currentRoleView === "reader") {
-    loadBooksForReader();
     verifyReaderCard();
   }
 }
@@ -285,14 +285,14 @@ async function updateLoanAction(id, action) {
     return;
   }
   loadAllLoans();
+  loadBooks();
 }
 
 /* ================= READER ================= */
-function initReaderPage() {
+async function initReaderPage() {
   currentRoleView = "reader";
   applyTranslations();
-  loadBooksForReader();
-  verifyReaderCard();
+  await verifyReaderCard();
 }
 
 async function verifyReaderCard() {
@@ -304,7 +304,9 @@ async function verifyReaderCard() {
   const code = inputEl.value.trim();
   if (!code) {
     infoBox.textContent = "";
+    readerLoansCache = [];
     if (loansBody) loansBody.innerHTML = "";
+    await loadBooksForReader();
     return;
   }
 
@@ -312,7 +314,9 @@ async function verifyReaderCard() {
   if (!res.success || !res.data) {
     infoBox.style.color = "#dc2626";
     infoBox.textContent = t("cardNotFound");
+    readerLoansCache = [];
     if (loansBody) loansBody.innerHTML = "";
+    await loadBooksForReader();
     return;
   }
 
@@ -325,7 +329,8 @@ async function verifyReaderCard() {
     holder: c.holder_code,
     status: c.status
   });
-  loadReaderLoans(code);
+  await loadReaderLoans(code);
+  await loadBooksForReader();
 }
 
 async function loadBooksForReader() {
@@ -335,17 +340,31 @@ async function loadBooksForReader() {
   const res = await apiRequest("books.php");
   const rows = Array.isArray(res.data) ? res.data : [];
 
-  tbody.innerHTML = rows.map(b => `
-    <tr>
-      <td>${escapeHtml(b.book_code)}</td>
-      <td>${escapeHtml(b.title)}</td>
-      <td>${escapeHtml(b.author)}</td>
-      <td>${escapeHtml(b.category || "")}</td>
-      <td>${escapeHtml(b.stock_quantity)}</td>
-      <td><input type="number" id="qty_${Number(b.id)}" value="1" min="1" style="width:65px" /></td>
-      <td><button type="button" class="btn" onclick="addToBorrowList(${Number(b.id)})">${escapeHtml(t("addBorrowBtn"))}</button></td>
-    </tr>
-  `).join("");
+  tbody.innerHTML = rows.map(b => {
+    const bookId = Number(b.id);
+    const activeLoan = readerLoansCache.find(
+      l => Number(l.book_id) === bookId && l.status !== "returned"
+    );
+
+    let actionHtml = `<button type="button" class="btn" onclick="addToBorrowList(${bookId})">${escapeHtml(t("addBorrowBtn"))}</button>`;
+    if (activeLoan) {
+      const label = activeLoan.status === "cart" ? t("alreadyInCartBtn") : t("alreadyBorrowedBtn");
+      actionHtml = `<button type="button" class="btn" disabled>${escapeHtml(label)}</button>`;
+    } else if (Number(b.stock_quantity) < 1) {
+      actionHtml = `<button type="button" class="btn" disabled>${escapeHtml(t("outOfStockBtn"))}</button>`;
+    }
+
+    return `
+      <tr>
+        <td>${escapeHtml(b.book_code)}</td>
+        <td>${escapeHtml(b.title)}</td>
+        <td>${escapeHtml(b.author)}</td>
+        <td>${escapeHtml(b.category || "")}</td>
+        <td>${escapeHtml(b.stock_quantity)}</td>
+        <td>${actionHtml}</td>
+      </tr>
+    `;
+  }).join("");
 }
 
 async function addToBorrowList(bookId) {
@@ -355,19 +374,20 @@ async function addToBorrowList(bookId) {
     return;
   }
 
-  const qtyInput = document.getElementById(`qty_${Number(bookId)}`);
-  const quantity = Math.max(1, parseInt(qtyInput ? qtyInput.value : "1", 10) || 1);
+  const loanDays = Math.max(1, parseInt(document.getElementById("loan_days")?.value || "7", 10) || 7);
 
   const res = await apiRequest("loans.php", "POST", {
     action: "add_to_cart",
     card_code: cardCode,
     book_id: Number(bookId),
-    quantity
+    quantity: 1,
+    loan_days: loanDays
   });
 
   if (res.message) alert(res.message);
   if (res.success) {
-    loadReaderLoans(cardCode);
+    await loadReaderLoans(cardCode);
+    await loadBooksForReader();
   }
 }
 
@@ -377,39 +397,32 @@ async function loadReaderLoans(cardCode) {
 
   const cleanCode = String(cardCode || "").trim();
   if (!cleanCode) {
+    readerLoansCache = [];
     tbody.innerHTML = "";
     return;
   }
 
   const res = await apiRequest(`loans.php?card_code=${encodeURIComponent(cleanCode)}`);
   const rows = Array.isArray(res.data) ? res.data : [];
+  readerLoansCache = rows;
   const safeCode = escapeHtml(cleanCode);
 
-  tbody.innerHTML = rows.map(l => `
-    <tr>
-      <td>${escapeHtml(l.id)}</td>
-      <td>${escapeHtml(l.title)}</td>
-      <td><input type="number" id="edit_qty_${Number(l.id)}" value="${Number(l.quantity)}" min="1" style="width:65px" /></td>
-      <td>${escapeHtml(l.due_date)}</td>
-      <td><b>${escapeHtml(l.computed_status)}</b></td>
-      <td>
-        <button type="button" onclick="updateBorrowQty(${Number(l.id)}, '${safeCode}')">${escapeHtml(t("updateQtyBtn"))}</button>
-        <button type="button" class="danger" onclick="removeBorrowItem(${Number(l.id)}, '${safeCode}')">${escapeHtml(t("removeBtn"))}</button>
-      </td>
-    </tr>
-  `).join("");
-}
+  tbody.innerHTML = rows.map(l => {
+    const actionCell = l.status === "cart"
+      ? `<button type="button" class="danger" onclick="removeBorrowItem(${Number(l.id)}, '${safeCode}')">${escapeHtml(t("removeBtn"))}</button>`
+      : `—`;
 
-async function updateBorrowQty(id, cardCode) {
-  const qtyInput = document.getElementById(`edit_qty_${Number(id)}`);
-  const quantity = Math.max(1, parseInt(qtyInput ? qtyInput.value : "1", 10) || 1);
-
-  const res = await apiRequest("loans.php", "PUT", { id: Number(id), quantity });
-  if (!res.success) {
-    alert(res.message || "Failed to update quantity");
-    return;
-  }
-  loadReaderLoans(cardCode);
+    return `
+      <tr>
+        <td>${escapeHtml(l.id)}</td>
+        <td>${escapeHtml(l.title)}</td>
+        <td>1</td>
+        <td>${escapeHtml(l.due_date)}</td>
+        <td><b>${escapeHtml(l.computed_status)}</b></td>
+        <td>${actionCell}</td>
+      </tr>
+    `;
+  }).join("");
 }
 
 async function removeBorrowItem(id, cardCode) {
@@ -418,7 +431,8 @@ async function removeBorrowItem(id, cardCode) {
     alert(res.message || "Failed to remove item");
     return;
   }
-  loadReaderLoans(cardCode);
+  await loadReaderLoans(cardCode);
+  await loadBooksForReader();
 }
 
 async function checkoutBorrowList() {
@@ -428,13 +442,17 @@ async function checkoutBorrowList() {
     return;
   }
 
+  const loanDays = Math.max(1, parseInt(document.getElementById("loan_days")?.value || "7", 10) || 7);
+
   const res = await apiRequest("loans.php", "POST", {
     action: "checkout",
-    card_code: cardCode
+    card_code: cardCode,
+    loan_days: loanDays
   });
 
   if (res.message) alert(res.message);
   if (res.success) {
-    loadReaderLoans(cardCode);
+    await loadReaderLoans(cardCode);
+    await loadBooksForReader();
   }
 }
