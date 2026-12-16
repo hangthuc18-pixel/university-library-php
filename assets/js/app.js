@@ -195,7 +195,8 @@ async function loadPhysicalCards() {
   tbody.innerHTML = rows.map(pc => {
     let statusBadge = `<span class="badge-ok">${escapeHtml(t("physStatusAvailable"))}</span>`;
     if (pc.status === "assigned") {
-      statusBadge = `<span class="badge-used">${escapeHtml(t("physStatusAssigned"))}</span>`;
+      const holderLabel = pc.holder_name ? ` (${escapeHtml(pc.holder_name)})` : "";
+      statusBadge = `<span class="badge-used">${escapeHtml(t("physStatusAssigned"))}${holderLabel}</span>`;
     } else if (pc.status === "revoked") {
       statusBadge = `<span class="badge-revoked">${escapeHtml(t("physStatusRevoked"))}</span>`;
     }
@@ -358,6 +359,24 @@ async function loadAllLoans() {
   tbody.innerHTML = rows.map(l => {
     const safeCardCode = escapeHtml(l.card_code);
     const dueDateOnly = String(l.due_date || "").split(" ")[0];
+    const status = l.computed_status;
+
+    let actionsHtml = "—";
+    if (status === "borrowed") {
+      actionsHtml = `
+        <button type="button" onclick="updateLoanAction(${Number(l.id)}, 'return')">${escapeHtml(t("markReturnedBtn"))}</button>
+        <button type="button" onclick="updateLoanAction(${Number(l.id)}, 'mark_overdue')">${escapeHtml(t("markOverdueBtn"))}</button>
+      `;
+    } else if (status === "overdue") {
+      const revokeBtn = l.full_name
+        ? `<button type="button" class="danger" onclick="revokeCardByCode('${safeCardCode}')">${escapeHtml(t("deleteOverdueCardBtn"))}</button>`
+        : "";
+      actionsHtml = `
+        <button type="button" onclick="updateLoanAction(${Number(l.id)}, 'return')">${escapeHtml(t("markReturnedBtn"))}</button>
+        ${revokeBtn}
+      `;
+    }
+
     return `
       <tr>
         <td>${escapeHtml(l.id)}</td>
@@ -366,12 +385,8 @@ async function loadAllLoans() {
         <td>${escapeHtml(l.title)}</td>
         <td>${escapeHtml(l.quantity)}</td>
         <td>${escapeHtml(dueDateOnly)}</td>
-        <td><b>${escapeHtml(l.computed_status)}</b></td>
-        <td>
-          <button type="button" onclick="updateLoanAction(${Number(l.id)}, 'return')">${escapeHtml(t("markReturnedBtn"))}</button>
-          <button type="button" onclick="updateLoanAction(${Number(l.id)}, 'mark_overdue')">${escapeHtml(t("markOverdueBtn"))}</button>
-          <button type="button" class="danger" onclick="revokeCardByCode('${safeCardCode}')">${escapeHtml(t("deleteOverdueCardBtn"))}</button>
-        </td>
+        <td><b>${escapeHtml(status)}</b></td>
+        <td>${actionsHtml}</td>
       </tr>
     `;
   }).join("");
