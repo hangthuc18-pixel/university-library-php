@@ -42,7 +42,7 @@
       <button type="submit" class="btn" data-i18n="saveCardBtn">Save Card</button>
       <button type="button" onclick="resetCardForm()" data-i18n="clearBtn">Clear</button>
     </form>
-
+      <div id="availableCardsHint" style="margin: 8px 0; font-size: 13px; color: #0f766e; font-weight: bold;"></div>
     <table>
       <thead>
         <tr>

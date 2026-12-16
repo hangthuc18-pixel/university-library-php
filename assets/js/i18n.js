@@ -1,5 +1,8 @@
 const TRANSLATIONS = {
   en: {
+    availablePhysicalCards: "Available physical cards in database: {list}",
+    noAvailablePhysicalCards: "No unassigned physical cards left in database.",
+
     switchLangBtn: "Tiếng Việt (VI)",
     toReaderView: "Switch to Reader View",
     toLibrarianView: "Switch to Librarian View",
@@ -80,6 +83,9 @@ const TRANSLATIONS = {
   },
 
   vi: {
+    availablePhysicalCards: "Mã thẻ vật lý có sẵn trong kho: {list}",
+    noAvailablePhysicalCards: "Đã hết thẻ vật lý trống trong kho.",
+
     switchLangBtn: "English (EN)",
     toReaderView: "Chuyển sang giao diện Độc giả",
     toLibrarianView: "Chuyển sang giao diện Thủ thư",

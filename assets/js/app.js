@@ -80,6 +80,7 @@ async function apiRequest(endpoint, method = "GET", data = null) {
 function refreshCurrentView() {
   if (currentRoleView === "librarian") {
     loadCards();
+    loadAvailablePhysicalCards();
     loadBooks();
     loadAllLoans();
   } else if (currentRoleView === "reader") {
@@ -92,6 +93,7 @@ function initLibrarianPage() {
   currentRoleView = "librarian";
   applyTranslations();
   loadCards();
+  loadAvailablePhysicalCards();
   loadBooks();
   loadAllLoans();
 
@@ -100,9 +102,10 @@ function initLibrarianPage() {
     cardForm.addEventListener("submit", async (e) => {
       e.preventDefault();
       const id = document.getElementById("card_id").value.trim();
+      const cardCodeInput = document.getElementById("card_code");
       const payload = {
         ...(id ? { id: Number(id) } : {}),
-        card_code: document.getElementById("card_code").value.trim(),
+        card_code: cardCodeInput.value.trim(),
         holder_code: document.getElementById("holder_code").value.trim(),
         full_name: document.getElementById("full_name").value.trim(),
         reader_type: document.getElementById("reader_type").value,
@@ -113,11 +116,17 @@ function initLibrarianPage() {
 
       const res = await apiRequest("cards.php", id ? "PUT" : "POST", payload);
       if (!res.success) {
-        alert(res.message || "Failed to save card");
+        alert(res.message || "Sai ID thẻ vật lý, vui lòng nhập lại!");
+        if (cardCodeInput) {
+          cardCodeInput.focus();
+          cardCodeInput.select();
+        }
         return;
       }
+      if (res.message) alert(res.message);
       resetCardForm();
       loadCards();
+      loadAvailablePhysicalCards();
     });
   }
 
@@ -149,6 +158,17 @@ function initLibrarianPage() {
       loadBooks();
     });
   }
+}
+
+async function loadAvailablePhysicalCards() {
+  const hintEl = document.getElementById("availableCardsHint");
+  if (!hintEl) return;
+
+  const res = await apiRequest("cards.php?available_cards=1");
+  const list = Array.isArray(res.data) ? res.data : [];
+  hintEl.textContent = list.length > 0
+    ? t("availablePhysicalCards", { list: list.join(", ") })
+    : t("noAvailablePhysicalCards");
 }
 
 async function loadCards() {
@@ -201,6 +221,7 @@ async function deleteCardById(id) {
     return;
   }
   loadCards();
+  loadAvailablePhysicalCards();
 }
 
 async function revokeCardByCode(cardCode) {
@@ -214,6 +235,7 @@ async function revokeCardByCode(cardCode) {
     return;
   }
   loadCards();
+  loadAvailablePhysicalCards();
   loadAllLoans();
 }
 
@@ -326,7 +348,8 @@ async function verifyReaderCard() {
 
   const code = inputEl.value.trim();
   if (!code) {
-    infoBox.textContent = "";
+    infoBox.style.color = "#dc2626";
+    infoBox.textContent = t("cardNotFound");
     readerLoansCache = [];
     if (loansBody) loansBody.innerHTML = "";
     await loadBooksForReader();
@@ -336,7 +359,7 @@ async function verifyReaderCard() {
   const res = await apiRequest(`cards.php?card_code=${encodeURIComponent(code)}`);
   if (!res.success || !res.data) {
     infoBox.style.color = "#dc2626";
-    infoBox.textContent = t("cardNotFound");
+    infoBox.textContent = res.message || t("cardNotFound");
     readerLoansCache = [];
     if (loansBody) loansBody.innerHTML = "";
     await loadBooksForReader();
