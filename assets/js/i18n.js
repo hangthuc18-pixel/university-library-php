@@ -1,15 +1,19 @@
 const TRANSLATIONS = {
   en: {
-    availablePhysicalCards: "Available physical cards in database: {list}",
-    noAvailablePhysicalCards: "No unassigned physical cards left in database.",
-
     switchLangBtn: "Tiếng Việt (VI)",
     toReaderView: "Switch to Reader View",
     toLibrarianView: "Switch to Librarian View",
 
     // Librarian page
     librarianTitle: "Librarian Dashboard (Admin)",
-    cardsSection: "1. Library Cards & Readers (CRUD)",
+    physicalCardsSection: "1. Physical Card IDs Inventory (Database)",
+    newPhysicalCardPlaceholder: "Enter Physical Card ID (e.g. CARD006)",
+    addPhysicalCardBtn: "Add Card ID to DB",
+    physStatusAvailable: "Available (Unassigned)",
+    physStatusAssigned: "Assigned to Reader",
+    physStatusRevoked: "Revoked (Overdue)",
+
+    cardsSection: "2. Register Reader & Link Physical Card (CRUD)",
     cardCodePlaceholder: "Physical Card ID (e.g. CARD003)",
     holderCodePlaceholder: "Student/Staff ID",
     fullNamePlaceholder: "Full Name",
@@ -30,7 +34,7 @@ const TRANSLATIONS = {
     editBtn: "Edit",
     deleteBtn: "Delete",
 
-    booksSection: "2. Books Inventory (CRUD)",
+    booksSection: "3. Books Inventory (CRUD)",
     bookCodePlaceholder: "Book Code",
     titlePlaceholder: "Title",
     authorPlaceholder: "Author",
@@ -47,7 +51,7 @@ const TRANSLATIONS = {
     thCategory: "Category",
     thStock: "Stock",
 
-    loansSection: "3. Loans & Due Dates Management",
+    loansSection: "4. Loans & Due Dates Management",
     thLoanId: "Loan ID",
     thReader: "Reader",
     thBook: "Book",
@@ -77,23 +81,28 @@ const TRANSLATIONS = {
     cardNotFound: "Physical card ID does not match any registered reader.",
     cardMatched: "Matched Card: {card} | Reader: {name} ({type}) | ID: {holder} | Status: {status}",
     selectReturnDateAlert: "Please select a valid return date (from today onwards).",
+    confirmDeletePhysicalCard: "Delete this physical card ID from database?",
     confirmDeleteCard: "Delete this card record?",
     confirmRevokeCard: "Overdue! Delete card record matching physical card ID \"{card}\"?",
     confirmDeleteBook: "Delete this book?"
   },
 
   vi: {
-    availablePhysicalCards: "Mã thẻ vật lý có sẵn trong kho: {list}",
-    noAvailablePhysicalCards: "Đã hết thẻ vật lý trống trong kho.",
-
     switchLangBtn: "English (EN)",
     toReaderView: "Chuyển sang giao diện Độc giả",
     toLibrarianView: "Chuyển sang giao diện Thủ thư",
 
     // Librarian page
     librarianTitle: "Trang quản lý Thủ thư (Admin)",
-    cardsSection: "1. Quản lý Thẻ thư viện & Độc giả (CRUD)",
-    cardCodePlaceholder: "Mã thẻ vật lý (VD: CARD003)",
+    physicalCardsSection: "1. Kho ID Thẻ thư viện vật lý (CSDL)",
+    newPhysicalCardPlaceholder: "Nhập ID thẻ vật lý (VD: CARD006)",
+    addPhysicalCardBtn: "Thêm ID thẻ vào CSDL",
+    physStatusAvailable: "Trống (Chưa cấp)",
+    physStatusAssigned: "Đã cấp cho độc giả",
+    physStatusRevoked: "Đã thu hồi / khóa",
+
+    cardsSection: "2. Đăng ký Thông tin Độc giả & Liên kết ID Thẻ",
+    cardCodePlaceholder: "Nhập ID thẻ vật lý có sẵn (VD: CARD003)",
     holderCodePlaceholder: "Mã SV / Mã GV",
     fullNamePlaceholder: "Họ và tên",
     readerStudent: "Sinh viên",
@@ -101,7 +110,7 @@ const TRANSLATIONS = {
     readerOther: "Khác",
     emailPlaceholder: "Email",
     phonePlaceholder: "Số điện thoại",
-    saveCardBtn: "Lưu thẻ",
+    saveCardBtn: "Đăng ký / Lưu thẻ",
     clearBtn: "Làm mới",
     thId: "ID",
     thCardCode: "Mã thẻ",
@@ -113,7 +122,7 @@ const TRANSLATIONS = {
     editBtn: "Sửa",
     deleteBtn: "Xóa",
 
-    booksSection: "2. Quản lý Kho sách (CRUD)",
+    booksSection: "3. Quản lý Kho sách (CRUD)",
     bookCodePlaceholder: "Mã sách",
     titlePlaceholder: "Tên sách",
     authorPlaceholder: "Tác giả",
@@ -130,7 +139,7 @@ const TRANSLATIONS = {
     thCategory: "Thể loại",
     thStock: "Tồn kho",
 
-    loansSection: "3. Quản lý Mượn trả & Hạn trả sách",
+    loansSection: "4. Quản lý Mượn trả & Hạn trả sách",
     thLoanId: "Mã mượn",
     thReader: "Độc giả",
     thBook: "Sách",
@@ -160,7 +169,8 @@ const TRANSLATIONS = {
     cardNotFound: "Mã thẻ vật lý không khớp với bất kỳ độc giả nào đã đăng ký.",
     cardMatched: "Khớp thẻ: {card} | Độc giả: {name} ({type}) | Mã: {holder} | Trạng thái: {status}",
     selectReturnDateAlert: "Vui lòng chọn ngày trả hợp lệ (từ hôm nay trở đi).",
-    confirmDeleteCard: "Bạn có chắc muốn xóa thông tin thẻ này?",
+    confirmDeletePhysicalCard: "Bạn có chắc muốn xóa ID thẻ vật lý này khỏi CSDL?",
+    confirmDeleteCard: "Bạn có chắc muốn xóa thông tin đăng ký thẻ này?",
     confirmRevokeCard: "Quá hạn trả sách! Xóa thông tin thẻ trùng mã thẻ vật lý \"{card}\"?",
     confirmDeleteBook: "Bạn có chắc muốn xóa sách này?"
   }

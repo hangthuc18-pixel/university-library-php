@@ -79,8 +79,8 @@ async function apiRequest(endpoint, method = "GET", data = null) {
 
 function refreshCurrentView() {
   if (currentRoleView === "librarian") {
+    loadPhysicalCards();
     loadCards();
-    loadAvailablePhysicalCards();
     loadBooks();
     loadAllLoans();
   } else if (currentRoleView === "reader") {
@@ -92,11 +92,35 @@ function refreshCurrentView() {
 function initLibrarianPage() {
   currentRoleView = "librarian";
   applyTranslations();
+  loadPhysicalCards();
   loadCards();
-  loadAvailablePhysicalCards();
   loadBooks();
   loadAllLoans();
 
+  // 1. Form thêm ID thẻ vật lý vào CSDL
+  const physicalCardForm = document.getElementById("physicalCardForm");
+  if (physicalCardForm) {
+    physicalCardForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const inputEl = document.getElementById("new_physical_card_code");
+      const cardCode = inputEl.value.trim();
+      if (!cardCode) return;
+
+      const res = await apiRequest("physical_cards.php", "POST", { card_code: cardCode });
+      if (!res.success) {
+        alert(res.message || "Không thể thêm ID thẻ vật lý!");
+        inputEl.focus();
+        inputEl.select();
+        return;
+      }
+
+      if (res.message) alert(res.message);
+      physicalCardForm.reset();
+      loadPhysicalCards();
+    });
+  }
+
+  // 2. Form đăng ký thông tin độc giả gắn với ID thẻ vật lý có sẵn
   const cardForm = document.getElementById("cardForm");
   if (cardForm) {
     cardForm.addEventListener("submit", async (e) => {
@@ -116,7 +140,7 @@ function initLibrarianPage() {
 
       const res = await apiRequest("cards.php", id ? "PUT" : "POST", payload);
       if (!res.success) {
-        alert(res.message || "Sai ID thẻ vật lý, vui lòng nhập lại!");
+        alert(res.message || "Sai ID thẻ vật lý, vui lòng kiểm tra lại!");
         if (cardCodeInput) {
           cardCodeInput.focus();
           cardCodeInput.select();
@@ -126,10 +150,11 @@ function initLibrarianPage() {
       if (res.message) alert(res.message);
       resetCardForm();
       loadCards();
-      loadAvailablePhysicalCards();
+      loadPhysicalCards();
     });
   }
 
+  // 3. Form quản lý kho sách
   const bookForm = document.getElementById("bookForm");
   if (bookForm) {
     bookForm.addEventListener("submit", async (e) => {
@@ -160,15 +185,44 @@ function initLibrarianPage() {
   }
 }
 
-async function loadAvailablePhysicalCards() {
-  const hintEl = document.getElementById("availableCardsHint");
-  if (!hintEl) return;
+async function loadPhysicalCards() {
+  const tbody = document.getElementById("physicalCardsTableBody");
+  if (!tbody) return;
 
-  const res = await apiRequest("cards.php?available_cards=1");
-  const list = Array.isArray(res.data) ? res.data : [];
-  hintEl.textContent = list.length > 0
-    ? t("availablePhysicalCards", { list: list.join(", ") })
-    : t("noAvailablePhysicalCards");
+  const res = await apiRequest("physical_cards.php");
+  const rows = Array.isArray(res.data) ? res.data : [];
+
+  tbody.innerHTML = rows.map(pc => {
+    let statusBadge = `<span class="badge-ok">${escapeHtml(t("physStatusAvailable"))}</span>`;
+    if (pc.status === "assigned") {
+      statusBadge = `<span class="badge-used">${escapeHtml(t("physStatusAssigned"))}</span>`;
+    } else if (pc.status === "revoked") {
+      statusBadge = `<span class="badge-revoked">${escapeHtml(t("physStatusRevoked"))}</span>`;
+    }
+
+    const actionBtn = pc.status !== "assigned"
+      ? `<button type="button" class="danger" onclick="deletePhysicalCardById(${Number(pc.id)})">${escapeHtml(t("deleteBtn"))}</button>`
+      : `—`;
+
+    return `
+      <tr>
+        <td>${escapeHtml(pc.id)}</td>
+        <td><b>${escapeHtml(pc.card_code)}</b></td>
+        <td>${statusBadge}</td>
+        <td>${actionBtn}</td>
+      </tr>
+    `;
+  }).join("");
+}
+
+async function deletePhysicalCardById(id) {
+  if (!confirm(t("confirmDeletePhysicalCard"))) return;
+  const res = await apiRequest(`physical_cards.php?id=${Number(id)}`, "DELETE");
+  if (!res.success) {
+    alert(res.message || "Không thể xóa ID thẻ này.");
+    return;
+  }
+  loadPhysicalCards();
 }
 
 async function loadCards() {
@@ -221,7 +275,7 @@ async function deleteCardById(id) {
     return;
   }
   loadCards();
-  loadAvailablePhysicalCards();
+  loadPhysicalCards();
 }
 
 async function revokeCardByCode(cardCode) {
@@ -235,7 +289,7 @@ async function revokeCardByCode(cardCode) {
     return;
   }
   loadCards();
-  loadAvailablePhysicalCards();
+  loadPhysicalCards();
   loadAllLoans();
 }
 
@@ -303,6 +357,7 @@ async function loadAllLoans() {
 
   tbody.innerHTML = rows.map(l => {
     const safeCardCode = escapeHtml(l.card_code);
+    const dueDateOnly = String(l.due_date || "").split(" ")[0];
     return `
       <tr>
         <td>${escapeHtml(l.id)}</td>
@@ -310,7 +365,7 @@ async function loadAllLoans() {
         <td>${l.full_name ? escapeHtml(l.full_name) : `<i>${escapeHtml(t("cardDeletedText"))}</i>`}</td>
         <td>${escapeHtml(l.title)}</td>
         <td>${escapeHtml(l.quantity)}</td>
-        <td>${escapeHtml(l.due_date)}</td>
+        <td>${escapeHtml(dueDateOnly)}</td>
         <td><b>${escapeHtml(l.computed_status)}</b></td>
         <td>
           <button type="button" onclick="updateLoanAction(${Number(l.id)}, 'return')">${escapeHtml(t("markReturnedBtn"))}</button>
@@ -454,6 +509,7 @@ async function loadReaderLoans(cardCode) {
   const safeCode = escapeHtml(cleanCode);
 
   tbody.innerHTML = rows.map(l => {
+    const dueDateOnly = String(l.due_date || "").split(" ")[0];
     const actionCell = l.status === "cart"
       ? `<button type="button" class="danger" onclick="removeBorrowItem(${Number(l.id)}, '${safeCode}')">${escapeHtml(t("removeBtn"))}</button>`
       : `—`;
@@ -463,7 +519,7 @@ async function loadReaderLoans(cardCode) {
         <td>${escapeHtml(l.id)}</td>
         <td>${escapeHtml(l.title)}</td>
         <td>1</td>
-        <td>${escapeHtml(l.due_date)}</td>
+        <td>${escapeHtml(dueDateOnly)}</td>
         <td><b>${escapeHtml(l.computed_status)}</b></td>
         <td>${actionCell}</td>
       </tr>
