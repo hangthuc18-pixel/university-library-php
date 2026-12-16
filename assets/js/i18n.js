@@ -84,7 +84,8 @@ const TRANSLATIONS = {
     confirmDeletePhysicalCard: "Delete this physical card ID from database?",
     confirmDeleteCard: "Delete this card record?",
     confirmRevokeCard: "Overdue! Delete card record matching physical card ID \"{card}\"?",
-    confirmDeleteBook: "Delete this book?"
+    confirmDeleteBook: "Delete this book?",
+    confirmDeleteLoan: "Delete this loan record?"
   },
 
   vi: {
@@ -172,7 +173,8 @@ const TRANSLATIONS = {
     confirmDeletePhysicalCard: "Bạn có chắc muốn xóa ID thẻ vật lý này khỏi CSDL?",
     confirmDeleteCard: "Bạn có chắc muốn xóa thông tin đăng ký thẻ này?",
     confirmRevokeCard: "Quá hạn trả sách! Xóa thông tin thẻ trùng mã thẻ vật lý \"{card}\"?",
-    confirmDeleteBook: "Bạn có chắc muốn xóa sách này?"
+    confirmDeleteBook: "Bạn có chắc muốn xóa sách này?",
+    confirmDeleteLoan: "Xóa vĩnh viễn phiếu mượn này khỏi danh sách?"
   }
 };
 

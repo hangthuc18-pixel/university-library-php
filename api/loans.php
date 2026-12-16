@@ -68,7 +68,7 @@ switch ($method) {
             $cardStmt->execute([':card_code' => $cardCode]);
             if (!$cardStmt->fetch()) {
                 http_response_code(400);
-                echo json_encode(["success" => false, "message" => "Mã thẻ vật lý không hợp lệ hoặc đã bị khóa."]);
+                echo json_encode(["success" => false, "message" => "Mã thẻ vật lý không hợp lệ hoặc chưa đăng ký độc giả."]);
                 exit;
             }
 
@@ -243,14 +243,35 @@ switch ($method) {
             echo json_encode(["success" => false, "message" => "Thiếu ID cần xóa."]);
             exit;
         }
-        $stmt = $pdo->prepare("DELETE FROM loan_records WHERE id = :id AND status = 'cart'");
-        $stmt->execute([':id' => (int)$id]);
-        if ($stmt->rowCount() === 0) {
-            http_response_code(400);
-            echo json_encode(["success" => false, "message" => "Chỉ có thể xóa sách đang nằm trong danh sách chờ mượn."]);
+
+        $findStmt = $pdo->prepare("
+            SELECT status,
+                   CASE
+                       WHEN status = 'borrowed' AND NOW() > due_date THEN 'overdue'
+                       ELSE status
+                   END AS computed_status
+            FROM loan_records
+            WHERE id = :id
+            LIMIT 1
+        ");
+        $findStmt->execute([':id' => (int)$id]);
+        $loan = $findStmt->fetch();
+
+        if (!$loan) {
+            http_response_code(404);
+            echo json_encode(["success" => false, "message" => "Không tìm thấy phiếu mượn cần xóa."]);
             exit;
         }
-        echo json_encode(["success" => true, "message" => "Đã xóa sách khỏi danh sách chờ mượn."]);
+
+        if ($loan['computed_status'] === 'borrowed') {
+            http_response_code(400);
+            echo json_encode(["success" => false, "message" => "Sách đang được mượn, vui lòng đánh dấu đã trả hoặc quá hạn trước khi xóa."]);
+            exit;
+        }
+
+        $stmt = $pdo->prepare("DELETE FROM loan_records WHERE id = :id");
+        $stmt->execute([':id' => (int)$id]);
+        echo json_encode(["success" => true, "message" => "Đã xóa phiếu mượn khỏi cơ sở dữ liệu."]);
         break;
 
     default:

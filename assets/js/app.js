@@ -361,7 +361,7 @@ async function loadAllLoans() {
     const dueDateOnly = String(l.due_date || "").split(" ")[0];
     const status = l.computed_status;
 
-    let actionsHtml = "—";
+    let actionsHtml = "";
     if (status === "borrowed") {
       actionsHtml = `
         <button type="button" onclick="updateLoanAction(${Number(l.id)}, 'return')">${escapeHtml(t("markReturnedBtn"))}</button>
@@ -374,6 +374,12 @@ async function loadAllLoans() {
       actionsHtml = `
         <button type="button" onclick="updateLoanAction(${Number(l.id)}, 'return')">${escapeHtml(t("markReturnedBtn"))}</button>
         ${revokeBtn}
+        <button type="button" class="danger" onclick="deleteLoanRecord(${Number(l.id)})">${escapeHtml(t("deleteBtn"))}</button>
+      `;
+    } else {
+      // returned hoặc cart: coi như đã xong, hiện nút Xóa để xóa mất luôn
+      actionsHtml = `
+        <button type="button" class="danger" onclick="deleteLoanRecord(${Number(l.id)})">${escapeHtml(t("deleteBtn"))}</button>
       `;
     }
 
@@ -391,6 +397,17 @@ async function loadAllLoans() {
     `;
   }).join("");
 }
+
+async function deleteLoanRecord(id) {
+  if (!confirm(t("confirmDeleteLoan"))) return;
+  const res = await apiRequest(`loans.php?id=${Number(id)}`, "DELETE");
+  if (!res.success) {
+    alert(res.message || "Không thể xóa phiếu mượn.");
+    return;
+  }
+  loadAllLoans();
+}
+
 
 async function updateLoanAction(id, action) {
   const res = await apiRequest("loans.php", "POST", { id: Number(id), action });

@@ -7,7 +7,6 @@ $input = json_decode(file_get_contents("php://input"), true) ?? [];
 
 switch ($method) {
     case 'GET':
-        // Luôn đối chiếu trực tiếp với library_cards để trạng thái không bao giờ bị lệch
         $stmt = $pdo->query("
             SELECT pc.id, pc.card_code, pc.created_at,
                    CASE
@@ -30,43 +29,16 @@ switch ($method) {
             exit;
         }
 
-        // 1. Kiểm tra trùng trong kho physical_cards
+        // 1. Cấm thêm trùng ID thẻ đang tồn tại trong CSDL
         $checkStmt = $pdo->prepare("SELECT id FROM physical_cards WHERE card_code = :card_code LIMIT 1");
         $checkStmt->execute([':card_code' => $cardCode]);
         if ($checkStmt->fetch()) {
             http_response_code(400);
-            echo json_encode(["success" => false, "message" => "ID thẻ vật lý '$cardCode' đã tồn tại trong kho thẻ!"]);
+            echo json_encode(["success" => false, "message" => "ID thẻ vật lý '$cardCode' đã tồn tại trong CSDL! Không được thêm trùng ID."]);
             exit;
         }
 
-        // 2. Kiểm tra thẻ có đang gắn với độc giả trong library_cards không
-        $holderStmt = $pdo->prepare("SELECT full_name FROM library_cards WHERE card_code = :card_code LIMIT 1");
-        $holderStmt->execute([':card_code' => $cardCode]);
-        if ($holder = $holderStmt->fetch()) {
-            http_response_code(400);
-            echo json_encode(["success" => false, "message" => "ID thẻ '$cardCode' hiện đang được cấp cho độc giả {$holder['full_name']}!"]);
-            exit;
-        }
-
-        // 3. Chặn thêm lại ID thẻ cũ nếu vẫn còn sách chưa trả (borrowed / overdue)
-        $unreturnedStmt = $pdo->prepare("
-            SELECT COUNT(*) FROM loan_records
-            WHERE card_code = :card_code AND status IN ('borrowed', 'overdue')
-        ");
-        $unreturnedStmt->execute([':card_code' => $cardCode]);
-        if ((int)$unreturnedStmt->fetchColumn() > 0) {
-            http_response_code(400);
-            echo json_encode([
-                "success" => false,
-                "message" => "Không thể thêm lại '$cardCode' vì mã thẻ này vẫn còn phiếu mượn sách chưa trả ở Mục 4! Hãy đánh dấu đã trả hết trước."
-            ]);
-            exit;
-        }
-
-        // Dọn sạch các dòng giỏ chờ 'cart' cũ (nếu có) trước khi đưa thẻ vào kho
-        $pdo->prepare("DELETE FROM loan_records WHERE card_code = :card_code AND status = 'cart'")
-            ->execute([':card_code' => $cardCode]);
-
+        // 2. Thêm mới hoàn toàn (tính là ID mới với trạng thái Trống)
         $stmt = $pdo->prepare("INSERT INTO physical_cards (card_code, status) VALUES (:card_code, 'available')");
         $stmt->execute([':card_code' => $cardCode]);
 
@@ -96,34 +68,20 @@ switch ($method) {
             exit;
         }
 
-        // Kiểm tra thực tế trong library_cards
+        // Chỉ chặn nếu thẻ đang có người đăng ký ở Mục 2
         $activeHolder = $pdo->prepare("SELECT id FROM library_cards WHERE card_code = :code LIMIT 1");
         $activeHolder->execute([':code' => $card['card_code']]);
-        if ($card['status'] === 'assigned' || $activeHolder->fetch()) {
+        if ($activeHolder->fetch()) {
             http_response_code(400);
-            echo json_encode(["success" => false, "message" => "Thẻ '{$card['card_code']}' đang được độc giả sử dụng, không thể xóa!"]);
+            echo json_encode(["success" => false, "message" => "Thẻ '{$card['card_code']}' đang gắn với độc giả ở Mục 2, hãy xóa đăng ký độc giả trước!"]);
             exit;
         }
 
-        // Kiểm tra còn sách đang mượn/quá hạn chưa trả không
-        $unreturnedStmt = $pdo->prepare("
-            SELECT COUNT(*) FROM loan_records
-            WHERE card_code = :code AND status IN ('borrowed', 'overdue')
-        ");
-        $unreturnedStmt->execute([':code' => $card['card_code']]);
-        if ((int)$unreturnedStmt->fetchColumn() > 0) {
-            http_response_code(400);
-            echo json_encode(["success" => false, "message" => "Thẻ '{$card['card_code']}' vẫn còn sách chưa trả ở Mục 4, không thể xóa!"]);
-            exit;
-        }
-
-        $pdo->prepare("DELETE FROM loan_records WHERE card_code = :code AND status = 'cart'")
-            ->execute([':code' => $card['card_code']]);
-
+        // Xóa vĩnh viễn khỏi bảng physical_cards -> ID không còn tồn tại trong CSDL
         $delStmt = $pdo->prepare("DELETE FROM physical_cards WHERE id = :id");
         $delStmt->execute([':id' => (int)$id]);
 
-        echo json_encode(["success" => true, "message" => "Đã xóa hoàn toàn ID thẻ '{$card['card_code']}' khỏi CSDL."]);
+        echo json_encode(["success" => true, "message" => "Đã xóa vĩnh viễn ID thẻ '{$card['card_code']}' khỏi CSDL."]);
         break;
 
     default:
